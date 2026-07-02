@@ -4,9 +4,10 @@
 # for a target arch and print its path (for the HELPER_BIN env var build.sh
 # consumes).
 #
-# The helper lives in its own repo (github.com/wispr-flow-linux/helper) and is
-# consumed as a prebuilt release asset pinned in helper-version.txt. Each release
-# ships one binary per arch:
+# The helper lives in its own repo (github.com/wispr-flow-linux/helper by
+# default) and is consumed as a prebuilt release asset pinned in
+# helper-version.txt. Fork CI defaults to <fork-owner>/helper; set HELPER_REPO
+# to override. Each release ships one binary per arch:
 #   wispr-flow-linux-helper-x86_64    (amd64)
 #   wispr-flow-linux-helper-aarch64   (arm64)
 #
@@ -25,7 +26,14 @@
 #===============================================================================
 set -uo pipefail
 
-readonly HELPER_REPO='wispr-flow-linux/helper'
+if [[ -z ${HELPER_REPO:-} ]]; then
+	if [[ -n ${GITHUB_REPOSITORY_OWNER:-} ]]; then
+		HELPER_REPO="${GITHUB_REPOSITORY_OWNER}/helper"
+	else
+		HELPER_REPO='wispr-flow-linux/helper'
+	fi
+fi
+readonly HELPER_REPO
 
 log() { printf '%s\n' "$*" >&2; }
 die() { printf 'fetch-helper-bin: %s\n' "$*" >&2; exit 1; }
