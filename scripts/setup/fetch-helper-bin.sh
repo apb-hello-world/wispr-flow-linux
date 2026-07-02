@@ -26,15 +26,6 @@
 #===============================================================================
 set -uo pipefail
 
-if [[ -z ${HELPER_REPO:-} ]]; then
-	if [[ -n ${GITHUB_REPOSITORY_OWNER:-} ]]; then
-		HELPER_REPO="${GITHUB_REPOSITORY_OWNER}/helper"
-	else
-		HELPER_REPO='wispr-flow-linux/helper'
-	fi
-fi
-readonly HELPER_REPO
-
 log() { printf '%s\n' "$*" >&2; }
 die() { printf 'fetch-helper-bin: %s\n' "$*" >&2; exit 1; }
 
@@ -50,6 +41,29 @@ esac
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 dest_dir="${2:-$repo_root/helper-bin}"
+
+helper_owner_from_origin() {
+	local url owner
+	url="$(git -C "$repo_root" remote get-url origin 2>/dev/null)" || return 1
+	case "$url" in
+		git@github.com:*) owner="${url#git@github.com:}"; owner="${owner%%/*}" ;;
+		https://github.com/*) owner="${url#https://github.com/}"; owner="${owner%%/*}" ;;
+		*) return 1 ;;
+	esac
+	[[ -n $owner ]] || return 1
+	printf '%s\n' "$owner"
+}
+
+if [[ -z ${HELPER_REPO:-} ]]; then
+	if [[ -n ${GITHUB_REPOSITORY_OWNER:-} ]]; then
+		HELPER_REPO="${GITHUB_REPOSITORY_OWNER}/helper"
+	elif owner="$(helper_owner_from_origin)"; then
+		HELPER_REPO="${owner}/helper"
+	else
+		HELPER_REPO='wispr-flow-linux/helper'
+	fi
+fi
+readonly HELPER_REPO
 
 version_file="$repo_root/helper-version.txt"
 [[ -f $version_file ]] || die "helper-version.txt not found at ${version_file}"
