@@ -161,8 +161,10 @@ build_electron_args() {
 		export GDK_BACKEND=wayland
 	else
 		# Default: let Electron 42 auto-detect (Ozone picks Wayland when
-		# WAYLAND_DISPLAY is set). The uinput injection path does not
-		# depend on the toolkit backend, so no override is needed.
+		# WAYLAND_DISPLAY is set). The uinput injection path depends on the
+		# session env/backend, not on forcing the toolkit through XWayland.
+		# Forcing XWayland regresses KWin handling of the frameless main
+		# window and can interfere with focus-sensitive paste routing.
 		log_message 'Wayland session - Electron Ozone auto-detect'
 	fi
 }

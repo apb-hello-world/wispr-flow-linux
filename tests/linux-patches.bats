@@ -1,12 +1,13 @@
 #!/usr/bin/env bats
 #
 # linux-patches.bats
-# Unit tests for the four renderer/main bundle patches added for the Linux port:
+# Unit tests for the renderer/main bundle patches added for the Linux port:
 #   * linux-renderer-chrome.sh           -> remaps the <html> platform class linux->win32
 #   * linux-window-frame.sh              -> frameless hub/settings window on Linux
 #   * linux-renderer-treat-as-windows.sh -> widens each renderer's isWindows bind
 #                                           (bridge stays honest; no preload touched)
 #   * linux-deeplink.sh                  -> cold-start wispr-flow: argv parse on Linux
+#   * linux-no-status-window.sh          -> status/blackout window hidden on Linux
 #
 # The real bundle is the proprietary, gitignored app -- not available in CI -- so
 # each test drives a hermetic minified-JS FIXTURE carrying the exact anchor the
@@ -201,4 +202,42 @@ JS
 	run bash "$PATCH_DIR/linux-deeplink.sh" "$FIX"
 	[[ "$status" -ne 0 ]]
 	! grep -q 'WISPR_LINUX_DEEPLINK' "$FIX"
+}
+
+# =============================================================================
+# linux-no-status-window.sh
+# =============================================================================
+
+@test "no-status-window: hides status show and disables blackout on Linux" {
+	cat > "$FIX" <<'JS'
+function se(){const Y=K.RA.statusWindow;Y.isAlwaysOnTop()&&Y.isVisible()?y.H8&&(Y.setAlwaysOnTop(!0,"screen-saver"),Y.showInactive()):(o().error("Status window not visible",{customAttributes:{isAlwaysOnTop:Y.isAlwaysOnTop(),isVisible:Y.isVisible()}}),Y.setAlwaysOnTop(!0,"screen-saver"),Y.showInactive())}
+function x(){const e=O.RA.statusWindow;return e.showInactive(),o().info("Showing status window"),e}
+const j=(e,t)=>{o().info(`[Blackout Overlay]: Setting blackout overlay state to ${e} (source: ${t})`),I=e,F()},U=e=>{o().info(`[Drag Overlay]: Setting drag overlay state to ${e}`),R=e};
+JS
+	run bash "$PATCH_DIR/linux-no-status-window.sh" "$FIX"
+	[[ "$status" -eq 0 ]]
+	grep -q 'WISPR_LINUX_NO_STATUS_WINDOW' "$FIX"
+	grep -qF '("linux"===process.platform?e.hide():e.showInactive())' "$FIX"
+	grep -qF '"linux"===process.platform?(Y.hide(),void 0):Y.isAlwaysOnTop()' "$FIX"
+	grep -qF 'I="linux"===process.platform?!1:e,F()' "$FIX"
+	node_check "$FIX"
+}
+
+@test "no-status-window: idempotent on second run" {
+	cat > "$FIX" <<'JS'
+function se(){const Y=K.RA.statusWindow;Y.isAlwaysOnTop()&&Y.isVisible()?y.H8&&(Y.setAlwaysOnTop(!0,"screen-saver"),Y.showInactive()):(o().error("Status window not visible",{customAttributes:{isAlwaysOnTop:Y.isAlwaysOnTop(),isVisible:Y.isVisible()}}),Y.setAlwaysOnTop(!0,"screen-saver"),Y.showInactive())}
+function x(){const e=O.RA.statusWindow;return e.showInactive(),o().info("Showing status window"),e}
+const j=(e,t)=>{o().info(`[Blackout Overlay]: Setting blackout overlay state to ${e} (source: ${t})`),I=e,F()},U=e=>{o().info(`[Drag Overlay]: Setting drag overlay state to ${e}`),R=e};
+JS
+	bash "$PATCH_DIR/linux-no-status-window.sh" "$FIX"
+	assert_idempotent "$PATCH_DIR/linux-no-status-window.sh" "$FIX"
+}
+
+@test "no-status-window: bails non-zero when status anchors are absent" {
+	cat > "$FIX" <<'JS'
+function x(){const e=O.RA.statusWindow;return e}
+JS
+	run bash "$PATCH_DIR/linux-no-status-window.sh" "$FIX"
+	[[ "$status" -ne 0 ]]
+	! grep -q 'WISPR_LINUX_NO_STATUS_WINDOW' "$FIX"
 }

@@ -54,7 +54,7 @@ STAGE="$WORK_DIR/stage"                          # becomes the app's resources/ 
 # override is exported. Keep APP_VERSION in lockstep with build.sh's APP_VERSION
 # so a standalone `build-linux.sh` run stages the same version the orchestrator
 # does (a divergent default silently mislabels the staged tree).
-APP_VERSION="${APP_VERSION:-1.5.695}"
+APP_VERSION="${APP_VERSION:-1.5.897}"
 ELECTRON_MAJOR="${ELECTRON_MAJOR:-42}"
 ELECTRON_VERSION="${ELECTRON_VERSION:-42.3.0}"
 ARCH="${ARCH:-x64}"   # linux-x64; the helper + sqlite must match
@@ -185,8 +185,8 @@ step1_extract() {
   manual "This was performed by Track 1; the result lives in $EXTRACT_DIR."
   manual "To redo from a fresh installer (requires 7z):"
   cat <<'DOC'
-      7z x "Wispr Flow Setup-v1.5.695.exe" -o./extract            # -> *-full.nupkg
-      7z x "./extract/WisprFlow-1.5.695-full.nupkg" -o./extract/nupkg
+      7z x "Wispr Flow Setup-v1.5.897.exe" -o./extract            # -> *-full.nupkg
+      7z x "./extract/WisprFlow-1.5.897-full.nupkg" -o./extract/nupkg
       # Electron payload is then under extract/nupkg/lib/net45/
       # (resources/app.asar, resources/app.asar.unpacked/, resources/Release/, Wispr Flow.exe, *.pak)
 DOC
@@ -277,6 +277,13 @@ step3_patch_bundle() {
     auto "Running linux-deeplink.sh on $target_bundle"
     bash "$SCRIPT_DIR/patches/linux-deeplink.sh" "$target_bundle" \
       || warn "Deep-link patch failed -- see linux-deeplink.sh output above."
+
+    # Keep the floating status/blackout BrowserWindow hidden on Linux for the
+    # stability baseline. KDE/Wayland can route input unpredictably when this
+    # translucent overlay is shown.
+    auto "Running linux-no-status-window.sh on $target_bundle"
+    bash "$SCRIPT_DIR/patches/linux-no-status-window.sh" "$target_bundle" \
+      || warn "No-status-window patch failed -- see linux-no-status-window.sh output above."
 
     # Renderer + preload patches live alongside the main bundle under .webpack/.
     local webpack_root="${target_bundle%/main/index.js}"
